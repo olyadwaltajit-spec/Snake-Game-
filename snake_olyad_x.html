@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classic Snake Game</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: #111; color: #fff;
+  font-family: monospace; display: flex; justify-content: center;
+  align-items: center; padding: 20px;
+}
+.game { width: 100%; max-width: 420px; text-align: center; }
+h1 { color: #55ff55; letter-spacing: 4px; }
+.scores { display: flex; justify-content: space-around; margin: 18px 0; font-size: 16px; }
+canvas {
+  width: 100%; background: #101d13; border: 3px solid #55ff55;
+  border-radius: 5px; image-rendering: pixelated; touch-action: none;
+}
+button {
+  background: #55ff55; color: #111; border: none; padding: 12px 20px;
+  margin: 8px 4px; font-weight: bold; border-radius: 5px; cursor: pointer;
+}
+.controls { display: grid; grid-template-columns: repeat(3, 65px); justify-content: center; gap: 7px; margin-top: 15px; }
+.controls button { font-size: 20px; margin: 0; }
+.controls .empty { visibility: hidden; }
+#message { color: #55ff55; min-height: 20px; }
+.creator {
+  margin-top: 22px;
+  color: #8a9b8a;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+.creator span {
+  color: #55ff55;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+<div class="game">
+  <h1>SNAKE GAME</h1>
+  <p>THE CLASSIC ARCADE</p>
+  <div class="scores">
+    <span>Score: <b id="score">0</b></span>
+    <span>Best: <b id="best">0</b></span>
+  </div>
+  <canvas id="board" width="400" height="400"></canvas>
+  <p id="message">Press START to play!</p>
+  <button onclick="startGame()">START</button>
+  <button onclick="togglePause()">PAUSE</button>
+  <button onclick="startGame()">RESTART</button>
+  <div class="controls">
+    <span class="empty"></span><button onclick="changeDir('UP')">▲</button><span class="empty"></span>
+    <button onclick="changeDir('LEFT')">◀</button><button onclick="changeDir('DOWN')">▼</button><button onclick="changeDir('RIGHT')">▶</button>
+  </div>
+  <p>Use arrow keys or touch controls</p>
+  <footer class="creator">CREATED BY <span>OLYAD X</span></footer>
+</div>
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const size = 20, cells = 20;
+let snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+let food, direction = "RIGHT", nextDirection = "RIGHT";
+let score = 0, best = Number(localStorage.getItem("snakeBest")) || 0;
+let timer = null, running = false, paused = false;
+document.getElementById("best").textContent = best;
+
+function randomFood() {
+  let position;
+  do { position = {x:Math.floor(Math.random()*cells), y:Math.floor(Math.random()*cells)}; }
+  while (snake.some(p => p.x === position.x && p.y === position.y));
+  return position;
+}
+function startGame() {
+  clearInterval(timer);
+  snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  direction = nextDirection = "RIGHT"; score = 0; food = randomFood();
+  running = true; paused = false; updateScore();
+  document.getElementById("message").textContent = "GOOD LUCK!";
+  draw(); timer = setInterval(tick, 140);
+}
+function changeDir(dir) {
+  const opposite = {UP:"DOWN",DOWN:"UP",LEFT:"RIGHT",RIGHT:"LEFT"};
+  if (dir !== opposite[direction]) nextDirection = dir;
+}
+document.addEventListener("keydown", e => {
+  const keys = {ArrowUp:"UP",ArrowDown:"DOWN",ArrowLeft:"LEFT",ArrowRight:"RIGHT",w:"UP",s:"DOWN",a:"LEFT",d:"RIGHT"};
+  if (keys[e.key]) { e.preventDefault(); changeDir(keys[e.key]); }
+  if (e.key === " ") togglePause();
+});
+function tick() {
+  if (!running || paused) return;
+  direction = nextDirection;
+  const head = {...snake[0]};
+  if (direction === "UP") head.y--;
+  if (direction === "DOWN") head.y++;
+  if (direction === "LEFT") head.x--;
+  if (direction === "RIGHT") head.x++;
+  const eating = head.x === food.x && head.y === food.y;
+  const body = eating ? snake : snake.slice(0,-1);
+  if (head.x < 0 || head.y < 0 || head.x >= cells || head.y >= cells ||
+      body.some(p => p.x === head.x && p.y === head.y)) { gameOver(); return; }
+  snake.unshift(head);
+  if (eating) {
+    score += 10; food = randomFood(); updateScore();
+    clearInterval(timer); timer = setInterval(tick, Math.max(65,140-score/10));
+  } else snake.pop();
+  draw();
+}
+function draw() {
+  ctx.fillStyle = "#101d13"; ctx.fillRect(0,0,400,400);
+  ctx.strokeStyle = "#1d3420";
+  for (let i=0;i<=400;i+=size) {
+    ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,400);
+    ctx.moveTo(0,i); ctx.lineTo(400,i); ctx.stroke();
+  }
+  if (food) { ctx.fillStyle="#ff4545"; ctx.fillRect(food.x*size+3,food.y*size+3,14,14); }
+  snake.forEach((part,i) => {
+    ctx.fillStyle = i===0 ? "#aaffaa" : "#55ff55";
+    ctx.fillRect(part.x*size+1,part.y*size+1,18,18);
+  });
+}
+function updateScore() { document.getElementById("score").textContent = score; }
+function gameOver() {
+  clearInterval(timer); running = false;
+  if (score > best) { best=score; localStorage.setItem("snakeBest",best); document.getElementById("best").textContent=best; }
+  document.getElementById("message").textContent = "GAME OVER! Score: " + score;
+  ctx.fillStyle="rgba(0,0,0,.7)"; ctx.fillRect(0,160,400,80);
+  ctx.fillStyle="#ff5555"; ctx.font="bold 30px monospace"; ctx.textAlign="center";
+  ctx.fillText("GAME OVER",200,208);
+}
+function togglePause() {
+  if (!running) return;
+  paused=!paused;
+  document.getElementById("message").textContent=paused ? "PAUSED" : "KEEP PLAYING!";
+}
+food = randomFood(); draw();
+</script>
+</body>
+</html>
